@@ -76,3 +76,7 @@ This submission implements Lab 02. Event publishing, sign-ups, capacity, cancell
 Repository: https://github.com/adiityaa09/springboot-lab2
 
 Use `git rev-parse HEAD` for the full evaluation commit hash and ensure that commit is pushed. Enter your full name, SST email and roll number exactly as recorded by SST. Confirm the instructor can access this repository.
+
+## Verification results
+
+Verified locally with JDK 21 using `mvnw.cmd -B clean verify`: BUILD SUCCESS. Five automated tests passed with zero failures/errors: four API integration scenarios covering both resource lifecycles, validation, conflicts, searches and owner lookups; one persistence test that shuts down and reopens the application against the same temporary file-backed database and verifies both records, the owner relationship and tags. The executable Spring Boot JAR was built successfully. GitHub Actions runs the same verification on pushes and pull requests.
