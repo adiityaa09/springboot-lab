@@ -80,3 +80,7 @@ Use `git rev-parse HEAD` for the full evaluation commit hash and ensure that com
 ## Verification results
 
 Verified locally with JDK 21 using `mvnw.cmd -B clean verify`: BUILD SUCCESS. Five automated tests passed with zero failures/errors: four API integration scenarios covering both resource lifecycles, validation, conflicts, searches and owner lookups; one persistence test that shuts down and reopens the application against the same temporary file-backed database and verifies both records, the owner relationship and tags. The executable Spring Boot JAR was built successfully. GitHub Actions runs the same verification on pushes and pull requests.
+
+## PostgreSQL and VS Code
+
+A PostgreSQL JDBC driver and optional `postgres` Spring profile are included. Follow [the VS Code/PostgreSQL setup guide](docs/vscode-postgresql.md) to create the local database and run using your own credentials. H2 remains the default for convenient setup and isolated automated tests. Existing H2 data is not migrated automatically.
