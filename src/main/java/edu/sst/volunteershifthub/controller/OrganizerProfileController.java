@@ -2,8 +2,9 @@ package edu.sst.volunteershifthub.controller;
 
 import edu.sst.volunteershifthub.dto.*;
 import edu.sst.volunteershifthub.service.OrganizerProfileService;
+import edu.sst.volunteershifthub.validation.TrimmedText;
 import jakarta.validation.Valid;
-import java.util.List;
+import jakarta.validation.constraints.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
@@ -25,28 +26,33 @@ public class OrganizerProfileController {
 
   @PutMapping("/{id}")
   public OrganizerProfileResponse replace(
-      @PathVariable Long id, @Valid @RequestBody OrganizerProfileReplaceRequest request) {
+      @PathVariable @Positive Long id, @Valid @RequestBody OrganizerProfileReplaceRequest request) {
     return service.replace(id, request);
   }
 
   @PatchMapping("/{id}")
   public OrganizerProfileResponse patch(
-      @PathVariable Long id, @Valid @RequestBody OrganizerProfilePatchRequest request) {
+      @PathVariable @Positive Long id, @Valid @RequestBody OrganizerProfilePatchRequest request) {
     return service.patch(id, request);
   }
 
   @GetMapping
-  public List<OrganizerProfileResponse> findAll() {
-    return service.findAll();
+  public OrganizerProfilePageResponse findAll(
+      @RequestParam(defaultValue = "0") @Min(0) int page,
+      @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
+    return service.findAll(page, size);
   }
 
   @GetMapping("/{id}")
-  public OrganizerProfileResponse findById(@PathVariable Long id) {
+  public OrganizerProfileResponse findById(@PathVariable @Positive Long id) {
     return service.findById(id);
   }
 
   @GetMapping("/search")
-  public List<OrganizerProfileResponse> searchByTag(@RequestParam String tag) {
-    return service.searchByTag(tag);
+  public OrganizerProfilePageResponse searchByTag(
+      @RequestParam @TrimmedText String tag,
+      @RequestParam(defaultValue = "0") @Min(0) int page,
+      @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
+    return service.searchByTag(tag, page, size);
   }
 }

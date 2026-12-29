@@ -2,8 +2,9 @@ package edu.sst.volunteershifthub.controller;
 
 import edu.sst.volunteershifthub.dto.*;
 import edu.sst.volunteershifthub.service.VolunteerShiftService;
+import edu.sst.volunteershifthub.validation.TrimmedText;
 import jakarta.validation.Valid;
-import java.util.List;
+import jakarta.validation.constraints.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
@@ -24,33 +25,41 @@ public class VolunteerShiftController {
 
   @PutMapping("/{id}")
   public VolunteerShiftResponse replace(
-      @PathVariable Long id, @Valid @RequestBody VolunteerShiftReplaceRequest request) {
+      @PathVariable @Positive Long id, @Valid @RequestBody VolunteerShiftReplaceRequest request) {
     return service.replace(id, request);
   }
 
   @PatchMapping("/{id}")
   public VolunteerShiftResponse patch(
-      @PathVariable Long id, @Valid @RequestBody VolunteerShiftPatchRequest request) {
+      @PathVariable @Positive Long id, @Valid @RequestBody VolunteerShiftPatchRequest request) {
     return service.patch(id, request);
   }
 
   @GetMapping
-  public List<VolunteerShiftResponse> findAll() {
-    return service.findAll();
+  public VolunteerShiftPageResponse findAll(
+      @RequestParam(defaultValue = "0") @Min(0) int page,
+      @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
+    return service.findAll(page, size);
   }
 
   @GetMapping("/{id}")
-  public VolunteerShiftResponse findById(@PathVariable Long id) {
+  public VolunteerShiftResponse findById(@PathVariable @Positive Long id) {
     return service.findById(id);
   }
 
   @GetMapping("/search")
-  public List<VolunteerShiftResponse> searchByTag(@RequestParam String tag) {
-    return service.searchByTag(tag);
+  public VolunteerShiftPageResponse searchByTag(
+      @RequestParam @TrimmedText String tag,
+      @RequestParam(defaultValue = "0") @Min(0) int page,
+      @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
+    return service.searchByTag(tag, page, size);
   }
 
   @GetMapping("/by-owner/{ownerId}")
-  public List<VolunteerShiftResponse> findByOwnerId(@PathVariable Long ownerId) {
-    return service.findByOwnerId(ownerId);
+  public VolunteerShiftPageResponse findByOwnerId(
+      @PathVariable @Positive Long ownerId,
+      @RequestParam(defaultValue = "0") @Min(0) int page,
+      @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
+    return service.findByOwnerId(ownerId, page, size);
   }
 }
