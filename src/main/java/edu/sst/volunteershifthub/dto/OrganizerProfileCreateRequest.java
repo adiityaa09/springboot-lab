@@ -1,10 +1,11 @@
 package edu.sst.volunteershifthub.dto;
 
+import edu.sst.volunteershifthub.validation.TrimmedText;
 import jakarta.validation.constraints.*;
-import java.util.Set;
+import java.util.List;
 
 public record OrganizerProfileCreateRequest(
-    @NotBlank @Size(max = 4000) String organizationName,
-    @NotBlank @Email @Size(max = 4000) String email,
-    @NotBlank @Size(max = 4000) String mission,
-    @NotNull Set<@NotBlank @Size(max = 100) String> tags) {}
+    @NotNull @TrimmedText(min = 2, max = 100) String organizationName,
+    @NotNull @NotBlank @Email @Size(max = 254) String email,
+    @NotNull @TrimmedText(min = 5, max = 1000) String mission,
+    @NotNull @Size(max = 10) List<@NotNull @TrimmedText String> tags) {}

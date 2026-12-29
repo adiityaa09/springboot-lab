@@ -1,10 +1,11 @@
 package edu.sst.volunteershifthub.dto;
 
+import edu.sst.volunteershifthub.validation.TrimmedText;
 import jakarta.validation.constraints.*;
-import java.util.Set;
+import java.util.List;
 
 public record VolunteerShiftReplaceRequest(
-    @NotBlank @Size(max = 4000) String title,
-    @NotBlank @Size(max = 4000) String description,
-    @NotNull Set<@NotBlank @Size(max = 100) String> tags,
+    @NotNull @TrimmedText(min = 2, max = 100) String title,
+    @NotNull @TrimmedText(min = 5, max = 1000) String description,
+    @NotNull @Size(max = 10) List<@NotNull @TrimmedText String> tags,
     @NotNull @Positive Long ownerId) {}
