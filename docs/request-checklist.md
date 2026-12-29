@@ -1,33 +1,68 @@
-# API request checklist
+# Lab 03 request checklist
 
-Run the application and use http://localhost:8080. Send JSON writes with Content-Type: application/json. Use the sample bodies in README.md and record the generated IDs as PROFILE_ID and LISTING_ID.
+Start the app and use http://localhost:8080. All writes use Content-Type: application/json. Create the README sample profile and listing; substitute their returned IDs for PROFILE_ID and LISTING_ID. Use fresh email addresses if repeating the demo.
 
-| Step | Request | Expected |
-|---|---|---|
-| 1 | POST /api/profiles with sample profile | 201; generated id and all DTO fields |
-| 2 | GET /api/profiles and /api/profiles/PROFILE_ID | 200; created profile |
-| 3 | GET /api/profiles/search?tag=EnViRoNmEnT | 200; profile once |
-| 4 | GET /api/profiles/search?tag=env | 200; [] |
-| 5 | PATCH /api/profiles/PROFILE_ID with {"mission":"New mission","email":null} | 200; new mission, original email/name/tags |
-| 6 | PUT /api/profiles/PROFILE_ID with complete sample profile | 200; original fields restored, same id |
-| 7 | POST same profile with uppercase email | 409 |
-| 8 | POST /api/profiles with {} | 400 |
-| 9 | GET /api/profiles/999999 | 404 |
-| 10 | GET /api/listings/by-owner/PROFILE_ID before creating a listing | 200; [] |
-| 11 | POST /api/listings with sample listing and actual PROFILE_ID | 201; generated id, ownerId, no nested entity |
-| 12 | GET /api/listings and /api/listings/LISTING_ID | 200; created listing |
-| 13 | GET /api/listings/search?tag=ClEaNuP | 200; listing once |
-| 14 | GET /api/listings/search?tag=clean | 200; [] |
-| 15 | GET /api/listings/by-owner/PROFILE_ID | 200; created listing |
-| 16 | PATCH /api/listings/LISTING_ID with {"title":"Updated"} | 200; other fields preserved |
-| 17 | PUT /api/listings/LISTING_ID with complete sample listing | 200; original fields restored, same id |
-| 18 | PUT either resource with only one editable field | 400 |
-| 19 | PATCH listing with {"ownerId":999999} | 404 |
-| 20 | GET /api/listings/by-owner/999999 | 404 |
-| 21 | GET /api/listings/999999 | 404 |
-| 22 | POST /api/listings with {} | 400 |
-| 23 | PATCH either resource with {"tags":[]} | 200; tags cleared |
-| 24 | PATCH either resource with {"tags":[" "]} | 400 |
-| 25 | Stop with Ctrl+C, restart from same directory, GET both saved IDs | 200; records and relationship survive |
+## Valid operations and update rules
 
-Automated equivalents are in ApiIntegrationTest and PersistenceRestartTest. Tests use isolated databases; manual demo records are separate.
+1. POST /api/profiles with the complete sample: 201 and generated id.
+2. GET /api/profiles/PROFILE_ID: 200 and profile DTO fields.
+3. POST /api/listings with the complete sample and actual PROFILE_ID: 201, ownerId, no nested owner.
+4. GET /api/listings/LISTING_ID: 200 and listing DTO fields.
+5. PUT each resource with its complete sample: 200, same id, all editable fields replaced.
+6. PATCH profile with {"mission":"A revised cleanup mission"}: other fields unchanged.
+7. PATCH listing with {"title":"Updated sorting shift"}: description/tags/owner unchanged.
+8. PATCH each resource with {}: 200, no changes.
+9. PATCH each resource with {"tags":[]}: tags cleared. Restore tags before testing searches.
+10. Stop and restart from the same directory with the same database settings; GET both IDs: records survive.
+
+## All five paginated routes
+
+Create at least three profiles and three listings, including two matching cleanup tags and another nonmatching tag. Give at least two listings to one owner. For each route below, try page=0&size=1, page=1&size=1 and page=99&size=1:
+
+- /api/profiles
+- /api/profiles/search?tag=ClEaNuP
+- /api/listings
+- /api/listings/search?tag=ClEaNuP
+- /api/listings/by-owner/PROFILE_ID
+
+Append parameters with ? or & as appropriate. Expect 200 and content/page/size/totalElements/totalPages/first/last. IDs ascend. Search totals count only distinct matches. Owner totals count only that owner's listings. Page 99 has empty content and the same correct totals. Omitting paging uses page=0,size=10.
+
+Search for an absent tag: content=[],totalElements=0,totalPages=0,first=true,last=true. An existing owner with no listings has the same empty result. Unknown positive owner IDs return 404. Search cleanup must not match a tag of clean or cleanup-day.
+
+## Invalid bodies (400, useful errors, no stored changes)
+
+- POST/PUT missing any required field.
+- Name/title length 1 or 101 after trimming; blank text.
+- Mission/description length 4 or 1001 after trimming.
+- Invalid email or email longer than 254 characters.
+- More than 10 tag entries (including repeated entries), null/blank tag, tag longer than 40 after trimming.
+- ownerId zero, negative, fractional or an invalid type.
+- PATCH any editable field with explicit null (including tags and ownerId).
+- PATCH an otherwise valid object containing one invalid supplied value.
+- Malformed JSON, JSON array instead of object, or missing request body.
+
+Check valid boundary values too: name/title 2 and 100, mission/description 5 and 1000, tags 0 and 10, each tag 1 and 40 after trimming. Surrounding spaces do not count toward text/tag limits.
+
+## Invalid paths/query parameters
+
+Expect 400 with errors naming the parameter:
+
+- /api/profiles/0, /api/listings/-1, /api/listings/by-owner/0
+- /api/profiles/abc
+- page=-1, size=0, size=101, page=abc
+- /api/profiles/search without tag
+- tag empty, whitespace-only, or longer than 40 after trimming
+
+## Custom errors and rollback
+
+- GET/PUT/PATCH unknown positive record IDs: 404.
+- Create/reassign a listing to an unknown positive owner: 404.
+- Create another profile with the same email in different letter case: 409.
+- PATCH a profile with both a new organizationName and another profile's email: 409; subsequent GET must show its original name and email.
+- PATCH a listing with a new title and unknown owner: 404; subsequent GET must show its original title/owner.
+
+All errors contain status, message, path and errors. Non-field errors have errors={}. Verify DELETE /api/profiles returns 405 and POST /api/profiles with text/plain returns 415, not 500.
+
+## Safe 500 verification
+
+Run `mvnw.cmd -Dtest=ErrorHandlingTest test`. The test simulates an unexpected service exception and checks status=500, message="Internal server error", the request path, empty errors and no trace in the JSON. The cause is logged server-side. No production debug route is added.

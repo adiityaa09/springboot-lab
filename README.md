@@ -1,10 +1,12 @@
-# Volunteer Shift Hub - Spring Boot Lab 02
+# Volunteer Shift Hub - Spring Boot Lab 03
 
-A REST API for organizer profiles and their volunteer shift listings. Java 21, Spring Boot 3.5.8, Spring Data JPA and a persistent relational H2 database.
+A REST API for organizer profiles and their volunteer shift listings. Lab 03 extends Lab 02 with strict request validation, database pagination, custom exceptions and centralized JSON errors.
 
-## Setup
+Java 21, Spring Boot 3.5.8, Spring Data JPA/Hibernate, PostgreSQL support and file-backed H2. Base package: `edu.sst.volunteershifthub`; entry point: `VolunteerShiftHubApplication`.
 
-Install JDK 21 and set JAVA_HOME to the JDK directory. Maven is downloaded automatically by the included wrapper on first use (internet required).
+## Setup and database
+
+Install JDK 21 and set JAVA_HOME. The Maven wrapper downloads Maven on its first run (internet required).
 
 Windows PowerShell:
 ```powershell
@@ -17,70 +19,104 @@ chmod +x mvnw
 ./mvnw clean verify
 ./mvnw spring-boot:run
 ```
-API base URL: `http://localhost:8080`. Alternatively build with `./mvnw package` and run `java -jar target/volunteer-shift-hub-0.0.1-SNAPSHOT.jar`.
+API base URL: `http://localhost:8080`. Keep the terminal running while using the API. Alternatively build with `./mvnw package` and run `java -jar target/volunteer-shift-hub-0.0.1-SNAPSHOT.jar`.
 
-## Database
+Default database: `jdbc:h2:file:./data/volunteer-shift-hub`, username `sa`, empty password. Data survives restarts when run from the same directory. Hibernate creates/updates tables. Database files are ignored by Git. Tests use separate temporary/in-memory databases.
 
-No separate database installation is needed. Default JDBC URL: `jdbc:h2:file:./data/volunteer-shift-hub`, username `sa`, empty password. Hibernate creates/updates the schema. Data is stored in the ignored `data/` directory and survives application restarts. Run from the same working directory to reuse it. Stop the application before opening the same database elsewhere. Override `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` if needed (a different database vendor also requires its JDBC driver). Tests use isolated databases and never modify normal application data.
+For PostgreSQL, create `volunteer_shift_hub` first, activate `SPRING_PROFILES_ACTIVE=postgres`, and supply `DB_USERNAME` and `DB_PASSWORD`. Override `DB_URL` to change the host/port/database. Follow [the VS Code and PostgreSQL guide](docs/vscode-postgresql.md). Existing H2 records are not automatically migrated. Existing Lab 02 PostgreSQL tables can be reused; records are validated against the new rules when edited.
 
-## API and DTO decisions
+## API and DTO design
 
-Base package: `edu.sst.volunteershifthub`. Each module has its own controller, service, repository, entity, and four separate request/response DTOs. Controllers return DTOs, never entities.
+Each module has a REST controller, transactional service and JPA repository. Controllers use request/response DTOs; entities stay in persistence/service layers. A shift has a mandatory `@ManyToOne` owner. Generated IDs are preserved on updates. Tags are persisted through `@ElementCollection`.
 
-Profile fields: `organizationName`, `email`, `mission`, `tags` (array of strings). Listing fields: `title`, `description` (includes meeting details), `tags`, `ownerId`. Responses additionally contain generated `id`. A listing has a mandatory persisted many-to-one organizer relationship.
+Profile fields: `organizationName`, `email`, `mission`, `tags`. Listing fields: `title`, `description` (meeting details), `tags`, `ownerId`. Write/single-record responses include the generated `id`; listing responses expose `ownerId` rather than a nested JPA entity.
 
-POST and PUT require all editable fields; tags may be an empty array. Text must be nonblank and at most 4000 characters; each tag is nonblank and at most 100 characters. Email must be valid and unique without regard to case. Owner IDs must be positive and refer to an existing profile. Emails and tags are trimmed and stored lowercase; other text is trimmed. Tag queries match a complete tag case-insensitively and return distinct records.
+| Field | Rule |
+|---|---|
+| organizationName / title | Nonblank, 2-100 characters after trimming |
+| email | Nonblank valid email, maximum 254 characters; case-insensitive uniqueness |
+| mission / description | Nonblank, 5-1000 characters after trimming |
+| tags | Required array, 0-10 entries; each non-null, nonblank, 1-40 characters after trimming |
+| ownerId | Positive integer, must refer to an existing organizer |
 
-PATCH updates only non-null fields. Both omitted fields and explicit JSON `null` leave the existing value unchanged. An empty tags array clears tags. Empty text is rejected. PUT replaces the full editable state, while the generated ID remains unchanged. Reassigning a listing checks the new owner exists. Email uniqueness is also enforced by the database for concurrent writes.
+POST and PUT require every editable field. PUT replaces the full editable state. PATCH validates supplied fields and preserves omitted fields; **explicit null is rejected with 400**. `{}` is a valid no-op, and `{"tags":[]}` clears tags. PATCH DTO setters use Jackson `Nulls.FAIL` to distinguish missing fields from explicit null. Request tags use lists so the ten-entry limit applies before duplicates are removed. Stored tags and emails are lowercase; text is trimmed. Tag search matches a complete tag case-insensitively, not a substring.
+
+`@Valid` validates write DTOs. Jakarta constraints and a custom `@TrimmedText` constraint validate fields and nested tags. Method parameter constraints validate paths and query parameters. Services additionally validate inputs for non-HTTP callers. Numeric coercions such as a fractional owner ID are rejected.
+
+## Routes
 
 | HTTP | Path | Result |
 |---|---|---|
 | POST | /api/profiles | Create profile, 201 |
-| GET | /api/profiles | All profiles, 200 |
+| GET | /api/profiles | Profile page, 200 |
 | GET | /api/profiles/{id} | Profile, 200 |
 | PUT | /api/profiles/{id} | Replace profile, 200 |
 | PATCH | /api/profiles/{id} | Patch profile, 200 |
-| GET | /api/profiles/search?tag=environment | Matching profiles, 200 |
+| GET | /api/profiles/search?tag=environment | Profile page, 200 |
 | POST | /api/listings | Create listing, 201 |
-| GET | /api/listings | All listings, 200 |
+| GET | /api/listings | Listing page, 200 |
 | GET | /api/listings/{id} | Listing, 200 |
 | PUT | /api/listings/{id} | Replace listing, 200 |
 | PATCH | /api/listings/{id} | Patch listing, 200 |
-| GET | /api/listings/search?tag=cleanup | Matching listings, 200 |
-| GET | /api/listings/by-owner/{ownerId} | Owner's listings, 200 |
+| GET | /api/listings/search?tag=cleanup | Listing page, 200 |
+| GET | /api/listings/by-owner/{ownerId} | Owner's listing page, 200 |
 
-Invalid input returns 400, missing records/owners 404, and conflicting emails 409. Empty lists/searches return `[]`. Existing owners with no listings return `[]`; unknown owners return 404. Errors use Spring Boot's built-in handling; no global error handler is added.
+All collection routes accept `page` (default 0, minimum 0) and `size` (default 10, range 1-100). Search requires a nonblank `tag`, 1-40 characters after trimming. All path IDs must be positive. An unknown positive owner ID returns 404 even if there are no listings.
 
-## Sample requests
+Example: `GET /api/listings/search?tag=CLEANUP&page=0&size=2`
+```json
+{
+  "content": [],
+  "page": 0,
+  "size": 2,
+  "totalElements": 0,
+  "totalPages": 0,
+  "first": true,
+  "last": true
+}
+```
 
-Use `Content-Type: application/json` for writes. Create a profile with POST `/api/profiles`:
+Pagination happens in the database with `Pageable`, ordered by generated ID ascending. Search/owner filters run before pagination. JPQL uses bound parameters and distinct count queries. An out-of-range page returns 200 and empty content while retaining correct totals. With zero matches, both first and last are true. For a nonempty result set, an out-of-range page has first=false and last=true.
+
+## Errors and transactions
+
+`GlobalExceptionHandler` uses `@RestControllerAdvice`. Responses have exactly these fields:
+```json
+{
+  "status": 400,
+  "message": "Validation failed",
+  "path": "/api/listings",
+  "errors": {"title": "must be nonblank and have 2 to 100 characters after trimming"}
+}
+```
+
+Validation and malformed requests return 400 with field/parameter details. Custom runtime exceptions map to 404 (missing organizer/shift), 409 (duplicate profile email) and 400 (invalid service input). Non-field errors use `{}`. Framework HTTP errors retain their status, including 405 and 415. Unexpected exceptions are logged server-side and return 500 with `Internal server error` and `{}`; internal exception details are not exposed.
+
+Services are transactional: failed updates roll back all modifications. Email checks give useful conflict messages; a database unique constraint also enforces uniqueness on normalized email values. Database unique-violation errors are translated into `DuplicateOrganizerProfileEmailException`.
+
+## Sample requests and verification
+
+POST `/api/profiles` with Content-Type application/json:
 ```json
 {"organizationName":"River Cleanup Collective","email":"river-team@example.test","mission":"Organizes riverside cleanups","tags":["environment"]}
 ```
-Use its returned `id` as `ownerId` in POST `/api/listings`:
+Use the returned ID in POST `/api/listings`:
 ```json
 {"title":"Riverside sorting shift","description":"Saturday 09:00 at the east entrance","tags":["cleanup"],"ownerId":1}
 ```
-GET `/api/profiles/search?tag=ENVIRONMENT`, GET `/api/listings/search?tag=CLEANUP`, then GET `/api/listings/by-owner/1` (substitute the returned owner ID).
 
-PATCH `/api/listings/1` with `{"title":"Updated sorting shift"}`; description, tags and owner must remain unchanged. PUT uses the complete POST body for the corresponding resource.
+Use [the complete request checklist](docs/request-checklist.md) for successful operations, invalid data, paging, errors and restart checks. `mvnw.cmd clean verify` runs API, validation, pagination, rollback, safe-error and persistence tests. The unexpected-error test mocks the service in the test context; no deliberate failure endpoint exists in the application.
 
-See [request checklist](docs/request-checklist.md) for repeatable manual verification.
+## Scope and submission
 
-## Scope
+This repository contains the evolving lab project. Authentication, volunteer sign-ups, event publishing, capacity and cancellations remain outside Lab 03.
 
-This submission implements Lab 02. Event publishing, sign-ups, capacity, cancellations, authentication and pagination belong to later labs/the final project and are excluded by the Lab 02 brief.
+Repository: https://github.com/adiityaa09/springboot-lab
 
-## Submission
+Submitted Lab 02 commit (preserved): `830937775bdd4bab7f91d4604900f78fb278af0d`. To inspect Lab 02 without changing this working copy, open that commit on GitHub.
 
-Repository: https://github.com/adiityaa09/springboot-lab2
+For Lab 03, submit the full **new pushed commit hash** from `git rev-parse HEAD`, the current repository URL, and your official name/SST email/roll number. Ensure the instructor has repository access.
 
-Use `git rev-parse HEAD` for the full evaluation commit hash and ensure that commit is pushed. Enter your full name, SST email and roll number exactly as recorded by SST. Confirm the instructor can access this repository.
+## Verified results
 
-## Verification results
-
-Verified locally with JDK 21 using `mvnw.cmd -B clean verify`: BUILD SUCCESS. Five automated tests passed with zero failures/errors: four API integration scenarios covering both resource lifecycles, validation, conflicts, searches and owner lookups; one persistence test that shuts down and reopens the application against the same temporary file-backed database and verifies both records, the owner relationship and tags. The executable Spring Boot JAR was built successfully. GitHub Actions runs the same verification on pushes and pull requests.
-
-## PostgreSQL and VS Code
-
-A PostgreSQL JDBC driver and optional `postgres` Spring profile are included. Follow [the VS Code/PostgreSQL setup guide](docs/vscode-postgresql.md) to create the local database and run using your own credentials. H2 remains the default for convenient setup and isolated automated tests. Existing H2 data is not migrated automatically.
+Local `mvnw.cmd -B clean verify`: **BUILD SUCCESS**, 29 tests, zero failures/errors/skips. Coverage includes both resource lifecycles, all five paginated routes, distinct search counts, ordering, empty/out-of-range pages, trimmed validation boundaries, explicit-null PATCH rejection, malformed requests, 405/415 preservation, transactional rollback, safe simulated 500 responses and persistence across restart. The executable JAR was packaged successfully. Automated tests use H2; PostgreSQL support is retained, but this Lab 03 run did not independently exercise a PostgreSQL server with local credentials.

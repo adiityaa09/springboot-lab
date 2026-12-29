@@ -16,7 +16,7 @@ $env:DB_PASSWORD = $credential.GetNetworkCredential().Password
 
 Use your actual PostgreSQL login if it differs from `postgres`. For a different host, port or database, also set `$env:DB_URL = 'jdbc:postgresql://localhost:5432/volunteer_shift_hub'` with the correct values before starting. Keep the environment variables in the same terminal where you run Maven. Credentials are not committed to the repository.
 
-4. Wait for `Started VolunteerShiftHubApplication`. Open http://localhost:8080/api/profiles; a new database returns `[]`. Use the README sample requests or docs/request-checklist.md to create data. Hibernate creates the tables automatically in the database you created.
+4. Wait for `Started VolunteerShiftHubApplication`. Open http://localhost:8080/api/profiles; a new database returns a page object with `content: []`. Use the README sample requests or docs/request-checklist.md to create data. Hibernate creates the tables automatically in the database you created.
 5. Stop with Ctrl+C. Restart using the same settings to verify records persist. In pgAdmin, refresh the database's public schema to inspect the generated tables.
 
 The default profile still uses file-backed H2. Existing H2 records are not automatically migrated to PostgreSQL; recreate your sample records using the API. To return to H2 in this terminal:
