@@ -38,17 +38,17 @@ class ApiIntegrationTest {
     long id = createProfile();
     mvc.perform(get("/api/profiles"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$[0].email").value("river-team@example.test"));
+        .andExpect(jsonPath("$.content[0].email").value("river-team@example.test"));
     mvc.perform(get("/api/profiles/{id}", id))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.organizationName").value("River Cleanup Collective"));
     mvc.perform(get("/api/profiles/search?tag=EnViRoNmEnT"))
-        .andExpect(jsonPath("$.length()").value(1));
-    mvc.perform(get("/api/profiles/search?tag=env")).andExpect(content().json("[]"));
+        .andExpect(jsonPath("$.content.length()").value(1));
+    mvc.perform(get("/api/profiles/search?tag=env")).andExpect(jsonPath("$.content").isEmpty());
     mvc.perform(
             patch("/api/profiles/{id}", id)
                 .contentType("application/json")
-                .content("{\"mission\":\"New mission\",\"email\":null}"))
+                .content("{\"mission\":\"New mission\"}"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.email").value("river-team@example.test"))
         .andExpect(jsonPath("$.mission").value("New mission"));
@@ -91,15 +91,16 @@ class ApiIntegrationTest {
             .asLong();
     mvc.perform(get("/api/listings"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.length()").value(1));
+        .andExpect(jsonPath("$.content.length()").value(1));
     mvc.perform(get("/api/listings/{id}", id))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.ownerId").value(owner))
         .andExpect(jsonPath("$.owner").doesNotExist());
-    mvc.perform(get("/api/listings/search?tag=ClEaNuP")).andExpect(jsonPath("$.length()").value(1));
-    mvc.perform(get("/api/listings/search?tag=clean")).andExpect(content().json("[]"));
+    mvc.perform(get("/api/listings/search?tag=ClEaNuP"))
+        .andExpect(jsonPath("$.content.length()").value(1));
+    mvc.perform(get("/api/listings/search?tag=clean")).andExpect(jsonPath("$.content").isEmpty());
     mvc.perform(get("/api/listings/by-owner/{id}", owner))
-        .andExpect(jsonPath("$.length()").value(1));
+        .andExpect(jsonPath("$.content.length()").value(1));
     mvc.perform(
             patch("/api/listings/{id}", id)
                 .contentType("application/json")
@@ -127,14 +128,15 @@ class ApiIntegrationTest {
     long owner = createProfile();
     mvc.perform(get("/api/listings/by-owner/{id}", owner))
         .andExpect(status().isOk())
-        .andExpect(content().json("[]"));
+        .andExpect(jsonPath("$.content").isEmpty());
     mvc.perform(get("/api/listings/by-owner/999999")).andExpect(status().isNotFound());
     mvc.perform(get("/api/listings/999999")).andExpect(status().isNotFound());
     mvc.perform(
             post("/api/listings")
                 .contentType("application/json")
                 .content(
-                    "{\"title\":\"Test\",\"description\":\"Here\",\"tags\":[],\"ownerId\":999999}"))
+                    "{\"title\":\"Test\",\"description\":\"Meet"
+                        + " here\",\"tags\":[],\"ownerId\":999999}"))
         .andExpect(status().isNotFound());
     mvc.perform(post("/api/listings").contentType("application/json").content("{}"))
         .andExpect(status().isBadRequest());

@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import edu.sst.volunteershifthub.dto.*;
 import edu.sst.volunteershifthub.service.*;
 import java.nio.file.Path;
-import java.util.Set;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.builder.SpringApplicationBuilder;
@@ -30,7 +30,7 @@ class PersistenceRestartTest {
                       "River Cleanup Collective",
                       "river-team@example.test",
                       "Organizes riverside cleanups",
-                      Set.of("environment")))
+                      List.of("environment")))
               .id();
       listingId =
           context
@@ -39,7 +39,7 @@ class PersistenceRestartTest {
                   new VolunteerShiftCreateRequest(
                       "Riverside sorting shift",
                       "Saturday 09:00 at the east entrance",
-                      Set.of("cleanup"),
+                      List.of("cleanup"),
                       profileId))
               .id();
     }
@@ -48,7 +48,9 @@ class PersistenceRestartTest {
           .isEqualTo("river-team@example.test");
       assertThat(context.getBean(VolunteerShiftService.class).findById(listingId).ownerId())
           .isEqualTo(profileId);
-      assertThat(context.getBean(VolunteerShiftService.class).searchByTag("CLEANUP")).hasSize(1);
+      assertThat(
+              context.getBean(VolunteerShiftService.class).searchByTag("CLEANUP", 0, 10).content())
+          .hasSize(1);
     }
   }
 }
